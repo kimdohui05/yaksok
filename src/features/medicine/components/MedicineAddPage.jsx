@@ -6,9 +6,9 @@ import DateField from '../../../components/common/DateField'
 import TimeField from '../../../components/common/TimeField'
 import styles from './MedicineAddPage.module.css'
 import MedicineNameInput from './MedicineNameInput'
-import { analyzePrescription, defaultTimes } from '../utils/prescription'
+import { analyzePrescription, defaultTimes, resizeTimes } from '../utils/prescription'
 import { checkInteractions } from '../utils/durCheck'
-import { verifyMedicineName } from '../utils/nameCheck'
+import { checkMedicineName } from '../utils/nameCheck'
 import { listMedications, addMedication } from '../api/medicationStore'
 import { CATEGORIES, guessCategory, setCategory } from '../categories'
 
@@ -52,18 +52,21 @@ export default function MedicineAddPage() {
   // 직접 입력 모드
   const [manualName, setManualName] = useState('')
   const [checking, setChecking] = useState(false)
-  const [notFound, setNotFound] = useState(false)
+  const [notFound, setNotFound] = useState(null) // { message, suggestions } — 확인 안 된 이름이면 다음으로 못 넘어감
   const [manualPicked, setManualPicked] = useState(false) // 연관검색어에서 고른 이름이면 확인 생략
 
   // 처방 시작일 (모든 약 공통, 총 투약 일수는 약마다)
   const [prescriptionDate, setPrescriptionDate] = useState(today())
 
-  const makeMed = (name, ingredient, { timesPerDay, days, dose, verified = null, suggestedName = null } = {}) => ({
+  // 서버가 준 카테고리가 화면 목록에 있는 값일 때만 사용
+  const validCategory = (c) => (c && CATEGORIES.some(x => x.key === c) ? c : '')
+
+  const makeMed = (name, ingredient, { timesPerDay, days, dose, verified = null, suggestedName = null, category = '' } = {}) => ({
     key: ++keyRef.current,
     name,
     ingredient,
     dose: dose || '',
-    category: '', // 비어 있으면 약 이름으로 추정한 카테고리 사용
+    category: validCategory(category), // 서버(식약처 분류) 카테고리, 비어 있으면 약 이름으로 추정한 카테고리 사용
     frequency: timesPerDay >= 1 && timesPerDay <= 3 ? `하루 ${timesPerDay}회` : '',
     times: timesPerDay ? defaultTimes(timesPerDay) : [''],
     days: Number(days) > 0 ? String(days) : '',
@@ -146,32 +149,39 @@ export default function MedicineAddPage() {
   }
 
   // ── 직접 입력 ──
-  // 확인되지 않은 이름이면 막지 않고 경고만 보여주고, 사용자가 '그래도 계속'을 고를 수 있게 함
-  const goManualStep2 = async (verified) => {
-    const list = [makeMed(manualName.trim(), '직접 입력', { verified })]
+  // 서버에서 확인된 약만 2단계로 넘어감 (없는 약이면 1단계에서 막음)
+  const goManualStep2 = async (name = manualName.trim(), category = '') => {
+    const list = [makeMed(name, '직접 입력', { verified: true, category })]
     setMeds(list)
     await recheckInteractions(list)
-    setNotFound(false)
+    setNotFound(null)
     setStep(2)
   }
 
   const handleManualNext = async () => {
     if (!manualName.trim() || checking) return
-    // 연관검색어 후보에서 고른 약은 이름 확인을 통과한 것으로 처리
-    if (manualPicked) {
-      await goManualStep2(true)
-      return
-    }
-    setNotFound(false)
+    setNotFound(null)
     setChecking(true)
     try {
-      const verified = await verifyMedicineName(manualName)
-      if (verified === false) {
-        setNotFound(true)
+      // 연관검색어 후보에서 고른 약은 공식 이름이라 통과 (카테고리만 받아옴, 실패해도 진행)
+      if (manualPicked) {
+        const picked = await checkMedicineName(manualName)
+        await goManualStep2(manualName.trim(), picked?.verified ? picked.category : '')
         return
       }
-      // true(확인됨) 또는 null(서버 오류로 판단 불가)은 그대로 진행
-      await goManualStep2(verified)
+      const result = await checkMedicineName(manualName)
+      if (!result) {
+        // 서버 오류로 확인 못 함 → 넘어가지 않음
+        setNotFound({ message: '약 이름을 확인하지 못했어요.', suggestions: [] })
+        return
+      }
+      if (!result.verified) {
+        setNotFound({ message: result.message, suggestions: result.suggestions })
+        return
+      }
+      // 한 글자 오타는 서버가 고친 공식 이름으로 넘어감
+      setManualName(result.name)
+      await goManualStep2(result.name, result.category)
     } finally {
       setChecking(false)
     }
@@ -181,10 +191,12 @@ export default function MedicineAddPage() {
   const updateMed = (key, patch) =>
     setMeds(prev => prev.map(m => (m.key === key ? { ...m, ...patch } : m)))
 
-  // 하루 N회를 고르면 기본 시간으로 채움 ('필요 시'는 시간 그대로)
+  // 하루 N회를 고르면 시간 칸을 N개로 맞춤 (이미 고른 시간은 지우지 않음, '필요 시'는 그대로)
   const changeFrequency = (key, value) => {
     const n = Number(value.match(/하루 (\d)회/)?.[1])
-    updateMed(key, n ? { frequency: value, times: defaultTimes(n) } : { frequency: value })
+    setMeds(prev => prev.map(m => (m.key === key
+      ? (n ? { ...m, frequency: value, times: resizeTimes(m.times, n) } : { ...m, frequency: value })
+      : m)))
   }
 
   const addTime = (key) =>
@@ -204,9 +216,14 @@ export default function MedicineAddPage() {
     if (!name.trim()) return
     // 연관검색어에서 고른 뒤 고치지 않았으면 다시 확인하지 않음
     if (meds.find(m => m.key === key)?.verified === true) return
-    const verified = await verifyMedicineName(name)
-    // 확인하는 동안 이름이 또 바뀌었으면 결과를 버림
-    setMeds(prev => prev.map(m => (m.key === key && m.name === name ? { ...m, verified } : m)))
+    const result = await checkMedicineName(name)
+    const verified = result ? result.verified : null
+    const suggestedName = result && !result.verified ? (result.suggestions[0] || null) : null
+    const category = result?.verified ? validCategory(result.category) : ''
+    // 확인하는 동안 이름이 또 바뀌었으면 결과를 버림 (사용자가 고른 카테고리는 덮어쓰지 않음)
+    setMeds(prev => prev.map(m => (m.key === key && m.name === name
+      ? { ...m, verified, suggestedName, category: m.category || category }
+      : m)))
   }
 
   // 연관검색어에서 고른 이름 → 확인된 약
@@ -214,15 +231,26 @@ export default function MedicineAddPage() {
     const next = meds.map(m => (m.key === key ? { ...m, name, verified: true, suggestedName: null } : m))
     setMeds(next)
     recheckInteractions(next)
+    fillCategory(key, name)
+  }
+
+  // 서버(식약처 분류)에서 카테고리를 받아 비어 있을 때만 채움
+  const fillCategory = async (key, name) => {
+    const result = await checkMedicineName(name)
+    const category = result?.verified ? validCategory(result.category) : ''
+    if (!category) return
+    setMeds(prev => prev.map(m => (m.key === key && m.name === name && !m.category ? { ...m, category } : m)))
   }
 
   // "혹시 OOO인가요?" → [이 이름으로 바꾸기] (자동으로 바꾸지 않음)
   const applySuggestion = (key) => {
+    const target = meds.find(m => m.key === key)
     const next = meds.map(m =>
       m.key === key ? { ...m, name: m.suggestedName, verified: true, suggestedName: null } : m
     )
     setMeds(next)
     recheckInteractions(next)
+    if (target?.suggestedName) fillCategory(key, target.suggestedName)
   }
 
   const removeMed = (key) => {
@@ -270,9 +298,13 @@ export default function MedicineAddPage() {
     try {
       for (const m of meds) {
         for (const t of m.times.filter(t => t)) {
+          const days = Number(m.days)
           const savedMed = await addMedication({
             medicineName: m.name.trim(),
             alarmTime: t + ':00',
+            // 서버는 이 기간에만 알림을 보냄 (없으면 계속)
+            startDate: prescriptionDate || undefined,
+            days: days >= 1 && days <= 365 ? days : undefined,
           })
           // 저장된 id를 수집 (게스트는 이 기기에서 만든 id)
           if (savedMed?.id) (idsByKey[m.key] ||= []).push(savedMed.id)
@@ -498,23 +530,13 @@ export default function MedicineAddPage() {
             <MedicineNameInput
               placeholder="예: 타이레놀, 아스피린..."
               value={manualName}
-              onChange={v => { setManualName(v); setNotFound(false); setManualPicked(false) }}
-              onSelect={name => { setManualName(name); setNotFound(false); setManualPicked(true) }}
+              onChange={v => { setManualName(v); setNotFound(null); setManualPicked(false) }}
+              onSelect={name => { setManualName(name); setNotFound(null); setManualPicked(true) }}
               onEnter={handleManualNext}
               autoFocus
             />
             {notFound && (
-              <div className={styles.unverifiedBox}>
-                <div className={styles.unverifiedTitle}>
-                  <Icon name="warning" size={16} /> 확인되지 않은 약이에요
-                </div>
-                <div className={styles.unverifiedDesc}>
-                  약 정보에서 찾지 못했어요. 이름을 다시 확인하거나, 맞다면 그대로 계속할 수 있어요.
-                </div>
-                <button className={styles.unverifiedBtn} onClick={() => goManualStep2(false)}>
-                  그래도 이 이름으로 계속
-                </button>
-              </div>
+              <p className={styles.nameError}>{notFound.message}</p>
             )}
           </div>
 
