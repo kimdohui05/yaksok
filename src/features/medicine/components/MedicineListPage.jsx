@@ -47,6 +47,7 @@ export default function MedicineListPage() {
   const [summaryLoading, setSummaryLoading] = useState(false)
   const [summaryError, setSummaryError] = useState('')
   const summaryReqId = useRef(0) // 모달을 닫거나 다른 약을 누른 뒤 늦게 온 응답은 버림
+  const [showDetail, setShowDetail] = useState(false) // "자세한 설명 보기" 펼침 여부 (공공데이터 풀 설명)
   // e약은요 정보가 없을 때 대신 보여줄 병용금기 목록: [{ name, reason }]
   const [tabooList, setTabooList] = useState([])
   // 등록된 내 약 중 병용금기인 약: [{ name, reasons }]
@@ -128,11 +129,19 @@ export default function MedicineListPage() {
   const closeAiModal = () => {
     summaryReqId.current++
     setSummaryLoading(false)
+    setShowDetail(false)
     setAiModal(null)
   }
 
+  // 모달 구성: AI 요약을 먼저 보여주고, 공공데이터 풀 설명(또는 병용금기)은 "자세한 설명 보기"를 눌러야 펼침.
+  // AI 요약을 보여줄 수 없을 때(비로그인·요약 실패·약 정보 없음)는 접어 둘 이유가 없어서 바로 펼쳐 보여줌.
+  const hasDetail = !!drugInfo || tabooList.length > 0
+  const aiSummaryShown = summaryLoading || !!summary
+  const detailOpen = !aiSummaryShown || showDetail
+
   const handleAiClick = async (medicine) => {
     setAiModal(medicine)
+    setShowDetail(false)
     setAiLoading(true)
     setAiText('')
     setDrugInfo(null)
@@ -442,7 +451,18 @@ export default function MedicineListPage() {
                   )}
                 </div>
               )}
-              {drugInfo ? (
+              {hasDetail && aiSummaryShown && (
+                <button
+                  type="button"
+                  className={styles.detailToggle}
+                  onClick={() => setShowDetail(v => !v)}
+                  aria-expanded={showDetail}
+                >
+                  <span>{showDetail ? '자세한 설명 접기' : '자세한 설명 보기'}</span>
+                  <span className={`${styles.detailArrow} ${showDetail ? styles.detailArrowOpen : ''}`}>▾</span>
+                </button>
+              )}
+              {detailOpen && (drugInfo ? (
                 <div className={styles.aiSections}>
                   {[
                     ['효능', drugInfo.efficacy],
@@ -474,7 +494,7 @@ export default function MedicineListPage() {
                 </div>
               ) : (
                 <p className={styles.aiText}>{aiText}</p>
-              )}
+              ))}
               </>)}
 
               {/* DUR 결과가 없을 때만 앱 내 기본 규칙(소염진통제 중복) 경고 */}
