@@ -18,6 +18,8 @@
   font-weight: 700;
   line-height: 1.5;
   text-align: center;
+  white-space: pre-line; /* 문구 안의 줄바꿈(\n) 유지 */
+  word-break: keep-all;
   color: #fff;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
   animation: toastIn 0.25s ease-out;

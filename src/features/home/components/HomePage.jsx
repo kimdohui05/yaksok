@@ -7,6 +7,7 @@ import { isPushSupported, enablePush } from '../../notification/push'
 import { getUnreadCount } from '../../notification/notificationApi'
 import { loadDoneCached, fetchDone, setDone } from '../../medicine/api/doseStore'
 import styles from './HomePage.module.css'
+import { showToast } from '../../../components/common/toast'
 
 const formatTime = (alarmTime) => {
   if (!alarmTime) return ''
@@ -49,7 +50,7 @@ export default function HomePage() {
   // 권한 요청은 버튼을 누를 때 (브라우저가 페이지 열자마자 묻는 것을 막는 경우가 많음)
   const handleEnablePush = async () => {
     const result = await enablePush()
-    if (!result.ok) alert(result.message)
+    if (!result.ok) showToast(result.message)
     closePushPrompt()
   }
 
@@ -93,7 +94,7 @@ export default function HomePage() {
         else back.add(key)
         return back
       })
-      alert('복용 기록을 저장하지 못했어요. 잠시 후 다시 시도해주세요.')
+      showToast('복용 기록을 저장하지 못했어요. 잠시 후 다시 시도해주세요.')
     }
   }
 

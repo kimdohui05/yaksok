@@ -10,6 +10,7 @@ import DateField from '../../../components/common/DateField'
 import TimeField from '../../../components/common/TimeField'
 import { CATEGORIES, getCategory, setCategory, categoryStyle, findInteractions } from '../categories'
 import styles from './MedicineListPage.module.css'
+import { showToast } from '../../../components/common/toast'
 
 // localStorage에서 처방 정보 불러오기
 const getPrescInfo = () => {
@@ -92,7 +93,7 @@ export default function MedicineListPage() {
         setPrescInfo(getPrescInfo())
       } catch {}
     } catch (err) {
-      alert(getErrorMessage(err, '삭제에 실패했습니다. 다시 시도해주세요.'))
+      showToast(getErrorMessage(err, '삭제에 실패했습니다. 다시 시도해주세요.'))
     } finally {
       setDeletingId(null)
     }
@@ -231,7 +232,7 @@ export default function MedicineListPage() {
   // 수정 저장
   const handleEditSave = async () => {
     if (!editForm.medicineName.trim() || !editForm.alarmTime) {
-      alert('약 이름과 복용 시간을 입력해주세요.')
+      showToast('약 이름과 복용 시간을 입력해주세요.')
       return
     }
     setEditSaving(true)
@@ -265,7 +266,7 @@ export default function MedicineListPage() {
       setEditModal(null)
     } catch (err) {
       console.error('약 수정 실패', err)
-      alert(getErrorMessage(err, '수정에 실패했습니다. 다시 시도해주세요.'))
+      showToast(getErrorMessage(err, '수정에 실패했습니다. 다시 시도해주세요.'))
     } finally {
       setEditSaving(false)
     }

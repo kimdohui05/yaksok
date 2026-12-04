@@ -4,6 +4,7 @@ import { loadDoneCached, fetchDone, setDone } from '../../medicine/api/doseStore
 import BottomTab from '../../../components/common/BottomTab'
 import Icon from '../../../components/common/Icon'
 import styles from './SchedulePage.module.css'
+import { showToast } from '../../../components/common/toast'
 
 const DAYS = ['일', '월', '화', '수', '목', '금', '토']
 
@@ -132,7 +133,7 @@ export default function SchedulePage() {
       await setDone(medId, done, date)
     } catch {
       setDoneSet(loadDoneCached(date))
-      alert('복용 기록을 저장하지 못했어요. 잠시 후 다시 시도해주세요.')
+      showToast('복용 기록을 저장하지 못했어요. 잠시 후 다시 시도해주세요.')
     }
   }
 

@@ -9,6 +9,7 @@ import { isPushSupported, isPushSubscribed, enablePush, disablePush } from '../.
 import { getAlarmEnabledCached, cacheAlarmEnabled, saveAlarmEnabled } from '../../notification/notificationApi'
 import { loadDoneCached, fetchDone } from '../../medicine/api/doseStore'
 import styles from './MyPage.module.css'
+import { showToast } from '../../../components/common/toast'
 
 // localStorage에서 처방 정보 불러오기
 const getPrescInfo = () => {
@@ -83,7 +84,7 @@ export default function MyPage() {
       } else {
         const result = await enablePush()
         if (result.ok) setPushOn(true)
-        else alert(result.message)
+        else showToast(result.message)
       }
     } finally {
       setPushBusy(false)
@@ -105,7 +106,7 @@ export default function MyPage() {
       await saveAlarmEnabled(next)
     } catch {
       setAlarmOn(!next)
-      alert('알림 설정을 저장하지 못했어요. 잠시 후 다시 시도해주세요.')
+      showToast('알림 설정을 저장하지 못했어요. 잠시 후 다시 시도해주세요.')
     } finally {
       setAlarmBusy(false)
     }
