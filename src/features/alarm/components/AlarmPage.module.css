@@ -127,6 +127,7 @@
   box-shadow: 0 1px 4px rgba(0,0,0,0.2);
 }
 .toggleOn .toggleThumb { transform: translateX(20px); }
+.toggleDisabled { opacity: 0.45; cursor: not-allowed; }
 
 /* 복약 일정 */
 .scheduleCard {
