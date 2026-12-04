@@ -157,6 +157,13 @@ export default function SchedulePage() {
   const prevMonth = () => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1))
   const nextMonth = () => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1))
 
+  // 이전 주(-1) / 다음 주(+1): 같은 요일의 7일 전·후 날짜를 선택해서 주간 막대가 한 주씩 넘어감
+  const moveWeek = (dir) => {
+    const next = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate() + dir * 7)
+    setSelectedDate(next)
+    setCurrentMonth(new Date(next.getFullYear(), next.getMonth(), 1)) // 달력 팝업을 열었을 때 같은 달이 보이도록
+  }
+
   const handleDateSelect = (date) => {
     if (!date) return
     setSelectedDate(date)
@@ -208,6 +215,9 @@ export default function SchedulePage() {
       {/* 주간 캘린더 */}
       <div className={styles.weekWrap}>
         <div className={styles.weekRow}>
+          <button type="button" className={styles.weekArrow} onClick={() => moveWeek(-1)} aria-label="이전 주">
+            <Icon name="back" size={18} />
+          </button>
           {weekDates.map((d, i) => {
             const isToday = d.toDateString() === today.toDateString()
             const isSelected = d.toDateString() === selectedDate.toDateString()
@@ -223,6 +233,9 @@ export default function SchedulePage() {
               </div>
             )
           })}
+          <button type="button" className={styles.weekArrow} onClick={() => moveWeek(1)} aria-label="다음 주">
+            <Icon name="chevronRight" size={18} />
+          </button>
         </div>
       </div>
 
