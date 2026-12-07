@@ -61,7 +61,7 @@
   flex-shrink: 0;
 }
 
-.alarmIcon { font-size: 22px; }
+.alarmIcon { color: var(--tab-active); }
 
 .alarmInfo { flex: 1; min-width: 0; }
 
@@ -99,7 +99,11 @@
   padding: 60px 20px;
   color: var(--text-sub);
 }
-.empty span { font-size: 40px; }
+.emptyIcon {
+  width: 48px; height: 48px; border-radius: 50%;
+  background: #E3F6FA; color: var(--tab-active);
+  display: flex; align-items: center; justify-content: center;
+}
 .empty p { font-size: 14px; }
 /* 알림 설정 카드 */
 .settingCard {
@@ -136,13 +140,14 @@
   border: 1.5px solid var(--border);
   box-shadow: 0 2px 6px rgba(0,0,0,0.04);
 }
-.scheduleTitle { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 12px; }
+.scheduleTitle { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 12px; }
+.scheduleTitle svg { color: var(--tab-active); }
 .scheduleItem {
   display: flex; align-items: center; gap: 10px;
   padding: 8px 0; border-bottom: 1px solid var(--border);
 }
 .scheduleItem:last-child { border-bottom: none; }
-.scheduleIcon { font-size: 18px; }
+.scheduleIcon { color: var(--tab-active); flex-shrink: 0; }
 .scheduleMed { flex: 1; font-size: 13px; font-weight: 600; color: var(--text); }
 .scheduleTime { font-size: 13px; font-weight: 700; color: var(--primary); }
 

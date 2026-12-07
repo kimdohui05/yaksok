@@ -235,6 +235,7 @@
 .modalHeader button {
   background: none; border: none;
   font-size: 18px; color: var(--text-sub); cursor: pointer;
+  display: flex;
 }
 
 .aiHeader {

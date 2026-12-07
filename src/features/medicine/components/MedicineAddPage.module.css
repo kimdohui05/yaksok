@@ -495,3 +495,6 @@
   line-height: 1.4;
   color: var(--danger);
 }
+
+/* 삭제 버튼 안의 닫기 아이콘 가운데 정렬 */
+.removeBtn, .medRemoveBtn { display: flex; align-items: center; justify-content: center; }

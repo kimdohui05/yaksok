@@ -7,6 +7,7 @@ import {
 import { isPushSupported, isPushSubscribed, enablePush, disablePush } from '../../notification/push'
 import client from '../../../api/client'
 import BottomTab from '../../../components/common/BottomTab'
+import Icon from '../../../components/common/Icon'
 import styles from './AlarmPage.module.css'
 import { showToast } from '../../../components/common/toast'
 
@@ -186,7 +187,7 @@ export default function AlarmPage() {
 
       {/* 복약 일정 */}
       <div className={styles.scheduleCard}>
-        <div className={styles.scheduleTitle}>📅 오늘 복약 일정</div>
+        <div className={styles.scheduleTitle}><Icon name="calendar" size={16} /> 오늘 복약 일정</div>
         {medSchedule.length === 0 ? (
           <div style={{ fontSize: '13px', color: 'var(--text-sub)', padding: '8px 0' }}>
             등록된 약이 없어요
@@ -194,7 +195,7 @@ export default function AlarmPage() {
         ) : (
           medSchedule.map(med => (
             <div key={med.id} className={styles.scheduleItem}>
-              <span className={styles.scheduleIcon}>💊</span>
+              <Icon name="pill" size={18} className={styles.scheduleIcon} />
               <span className={styles.scheduleMed}>{med.medicine}</span>
               <span className={styles.scheduleTime}>{med.time}</span>
             </div>
@@ -209,14 +210,14 @@ export default function AlarmPage() {
           <div className={styles.empty}><p>불러오는 중...</p></div>
         ) : alarms.length === 0 ? (
           <div className={styles.empty}>
-            <span>🔔</span>
+            <span className={styles.emptyIcon}><Icon name="bell" size={22} /></span>
             <p>알림이 없습니다</p>
           </div>
         ) : (
           alarms.map(a => (
             <div key={a.id} className={`${styles.alarmItem} ${!a.read ? styles.unread : ''}`}>
               <div className={styles.alarmIconWrap}>
-                <span className={styles.alarmIcon}>💊</span>
+                <Icon name="pill" size={22} className={styles.alarmIcon} />
               </div>
               <div className={styles.alarmInfo}>
                 <div className={styles.alarmTitle}>{a.title}</div>

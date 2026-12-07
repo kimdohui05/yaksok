@@ -608,7 +608,7 @@ export default function MedicineAddPage() {
                     className={styles.medRemoveBtn}
                     onClick={() => removeMed(m.key)}
                     aria-label="약 삭제"
-                  >✕</button>
+                  ><Icon name="close" size={16} strokeWidth={2.4} /></button>
                 )}
               </div>
 
@@ -703,7 +703,7 @@ export default function MedicineAddPage() {
                   <div key={i} className={styles.timeRow}>
                     <TimeField value={t} onChange={val => updateTime(m.key, i, val)} />
                     {m.times.length > 1 && (
-                      <button className={styles.removeBtn} onClick={() => removeTime(m.key, i)}>✕</button>
+                      <button className={styles.removeBtn} onClick={() => removeTime(m.key, i)}><Icon name="close" size={16} strokeWidth={2.4} /></button>
                     )}
                   </div>
                 ))}

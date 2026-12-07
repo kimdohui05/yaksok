@@ -86,7 +86,7 @@ export default function SchedulePage() {
       (new Date(calcEndStr(startDate, days)) - new Date(toDateStr(new Date()))) / (1000 * 60 * 60 * 24)
     )
     if (remaining < 0) return { text: `${days}일분 · 만료`, level: 'expired' }
-    if (remaining <= 3) return { text: `${days}일분 · 잔여 ${remaining}일 ⚠️`, level: 'warning' }
+    if (remaining <= 3) return { text: `${days}일분 · 잔여 ${remaining}일`, level: 'warning' }
     return { text: `${days}일분 · 잔여 ${remaining}일`, level: 'normal' }
   }
 
@@ -275,11 +275,12 @@ export default function SchedulePage() {
                         {m.name}
                         {m.presc && (
                           <span style={{
-                            display: 'block', marginTop: 2, fontSize: 11, fontWeight: 600,
+                            display: 'flex', alignItems: 'center', gap: 3, marginTop: 2, fontSize: 11, fontWeight: 600,
                             color: m.presc.level === 'expired' ? 'var(--danger)'
                               : m.presc.level === 'warning' ? '#C98A1A' : 'var(--text-sub)',
                           }}>
                             {m.presc.text}
+                            {m.presc.level === 'warning' && <Icon name="warning" size={12} />}
                           </span>
                         )}
                       </span>

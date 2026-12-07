@@ -520,7 +520,7 @@ export default function MedicineListPage() {
             <div className={styles.modalHandle} />
             <div className={styles.modalHeader}>
               <h2>약 정보 수정</h2>
-              <button onClick={() => setEditModal(null)}>✕</button>
+              <button onClick={() => setEditModal(null)} aria-label="닫기"><Icon name="close" size={20} /></button>
             </div>
             <div className={styles.modalBody}>
               <label className={styles.editField}>
