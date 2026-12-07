@@ -11,6 +11,7 @@ import { checkInteractions } from '../utils/durCheck'
 import { checkMedicineName } from '../utils/nameCheck'
 import { listMedications, addMedication } from '../api/medicationStore'
 import { CATEGORIES, guessCategory, setCategory } from '../categories'
+import { showToast } from '../../../components/common/toast'
 
 const today = () => new Date().toISOString().split('T')[0]
 
@@ -138,7 +139,7 @@ export default function MedicineAddPage() {
         setStep(2)
       } catch (err) {
         // 서버가 보낸 오류 문구가 있으면 그대로 표시
-        alert(getErrorMessage(err, '처방전 인식에 실패했습니다. 다시 촬영해주세요.'))
+        showToast(getErrorMessage(err, '처방전 인식에 실패했습니다. 다시 촬영해주세요.'))
         setPhotoPreview(null)
       } finally {
         analyzingRef.current = false
@@ -263,15 +264,15 @@ export default function MedicineAddPage() {
   // 등록 전 입력 확인
   const validateMeds = () => {
     if (meds.length === 0) {
-      alert('등록할 약이 없습니다.')
+      showToast('등록할 약이 없습니다.')
       return false
     }
     if (meds.some(m => !m.name.trim())) {
-      alert('약 이름이 비어 있는 항목이 있습니다.')
+      showToast('약 이름이 비어 있는 항목이 있습니다.')
       return false
     }
     if (meds.some(m => m.times.filter(t => t).length === 0)) {
-      alert('복용 시간을 약마다 최소 1개 입력해주세요.')
+      showToast('복용 시간을 약마다 최소 1개 입력해주세요.')
       return false
     }
     return true
@@ -349,7 +350,7 @@ export default function MedicineAddPage() {
     setSaving(false)
 
     if (!failed) {
-      alert('약이 등록되었습니다!')
+      showToast('약이 등록되었습니다!')
       navigate('/medicine')
       return
     }
@@ -367,7 +368,7 @@ export default function MedicineAddPage() {
     const base = anySaved
       ? '일부만 등록되었습니다. 남은 항목만 다시 등록해주세요.'
       : '등록에 실패했습니다. 다시 시도해주세요.'
-    alert(failMessage ? `${base}\n(${failMessage})` : base)
+    showToast(failMessage ? `${base}\n(${failMessage})` : base)
   }
 
   const stepTitles = {

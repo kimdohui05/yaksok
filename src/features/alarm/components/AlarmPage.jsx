@@ -4,9 +4,11 @@ import {
   getAlarmEnabledCached, cacheAlarmEnabled, saveAlarmEnabled,
   listNotifications, readAllNotifications,
 } from '../../notification/notificationApi'
+import { isPushSupported, isPushSubscribed, enablePush, disablePush } from '../../notification/push'
 import client from '../../../api/client'
 import BottomTab from '../../../components/common/BottomTab'
 import styles from './AlarmPage.module.css'
+import { showToast } from '../../../components/common/toast'
 
 const formatTime = (alarmTime) => {
   if (!alarmTime) return ''
@@ -43,6 +45,8 @@ export default function AlarmPage() {
   const [loadingAlarms, setLoadingAlarms] = useState(loggedIn)
   const [alarmEnabled, setAlarmEnabled] = useState(getAlarmEnabledCached)
   const [alarmBusy, setAlarmBusy] = useState(false)
+  const [pushOn, setPushOn] = useState(false)   // PC 알림 센터 알림(웹 푸시) 구독 여부
+  const [pushBusy, setPushBusy] = useState(false)
   const unreadCnt = alarms.filter(a => !a.read).length
 
   // 오늘 복약 일정 (약 목록)
@@ -77,6 +81,29 @@ export default function AlarmPage() {
       .catch(() => {})
   }, [loggedIn])
 
+  // 이 브라우저가 PC 알림을 구독 중인지 확인
+  useEffect(() => {
+    isPushSubscribed().then(setPushOn).catch(() => {})
+  }, [])
+
+  // PC 알림 켜기/끄기 (로그인 + 지원 브라우저에서만). 마이페이지와 같은 동작
+  const handlePushToggle = async () => {
+    if (pushBusy) return
+    setPushBusy(true)
+    try {
+      if (pushOn) {
+        await disablePush()
+        setPushOn(false)
+      } else {
+        const result = await enablePush()
+        if (result.ok) setPushOn(true)
+        else showToast(result.message)
+      }
+    } finally {
+      setPushBusy(false)
+    }
+  }
+
   const markAllRead = () => {
     setAlarms(prev => prev.map(a => ({ ...a, read: true })))
     readAllNotifications().catch(() => {})
@@ -96,7 +123,7 @@ export default function AlarmPage() {
       await saveAlarmEnabled(next)
     } catch {
       setAlarmEnabled(!next)
-      alert('알림 설정을 저장하지 못했어요. 잠시 후 다시 시도해주세요.')
+      showToast('알림 설정을 저장하지 못했어요. 잠시 후 다시 시도해주세요.')
     } finally {
       setAlarmBusy(false)
     }
@@ -133,9 +160,33 @@ export default function AlarmPage() {
         </div>
       </div>
 
+      {/* PC 알림 센터 알림 (웹 푸시): 앱을 닫아도 복약 시간에 PC 알림으로 받기 */}
+      <div className={styles.settingCard}>
+        <div className={styles.settingInfo}>
+          <div className={styles.settingTitle}>PC 알림 센터 알림</div>
+          <div className={styles.settingDesc}>
+            {!loggedIn
+              ? '로그인하면 사용할 수 있어요'
+              : !isPushSupported()
+                ? '이 브라우저 또는 주소(HTTPS 아님)에서는 쓸 수 없어요'
+                : pushOn
+                  ? '앱을 닫아도 복약 시간에 알림이 와요'
+                  : '앱을 닫아도 알림을 받으려면 켜 주세요'}
+          </div>
+        </div>
+        <div
+          className={`${styles.toggle} ${pushOn ? styles.toggleOn : ''} ${(!loggedIn || !isPushSupported() || pushBusy) ? styles.toggleDisabled : ''}`}
+          onClick={() => loggedIn && isPushSupported() && handlePushToggle()}
+          role="switch"
+          aria-checked={pushOn}
+        >
+          <div className={styles.toggleThumb} />
+        </div>
+      </div>
+
       {/* 복약 일정 */}
       <div className={styles.scheduleCard}>
-        <div className={styles.scheduleTitle}>오늘 복약 일정</div>
+        <div className={styles.scheduleTitle}>📅 오늘 복약 일정</div>
         {medSchedule.length === 0 ? (
           <div style={{ fontSize: '13px', color: 'var(--text-sub)', padding: '8px 0' }}>
             등록된 약이 없어요

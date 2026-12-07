@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { register, getErrorMessage } from '../api/authApi'
+import { showToast } from '../../../components/common/toast'
 import styles from './Auth.module.css'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -57,7 +58,7 @@ export default function SignupPage() {
       await register({ email: form.email.trim(), password: form.password, name })
       // 로그인 응답에 이름이 없어서 가입 시 입력한 이름을 저장해 둠
       localStorage.setItem('nickname', name)
-      alert('가입이 완료되었습니다! 로그인해 주세요.')
+      showToast('계정이 생성되었습니다!')
       navigate('/login', { replace: true })
     } catch (err) {
       setFormError(getErrorMessage(err, '가입에 실패했습니다. 이미 가입된 이메일인지 확인해 주세요.'))

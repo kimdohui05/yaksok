@@ -1,15 +1,16 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import client from '../../../api/client'
 import { getErrorMessage } from '../../../api/errorMessage'
 import { checkInteractions } from '../utils/durCheck'
-import { listMedications, updateMedication, deleteMedication } from '../api/medicationStore'
+import { listMedications, updateMedication, deleteMedication, isLoggedIn } from '../api/medicationStore'
 import BottomTab from '../../../components/common/BottomTab'
 import Icon from '../../../components/common/Icon'
 import DateField from '../../../components/common/DateField'
 import TimeField from '../../../components/common/TimeField'
 import { CATEGORIES, getCategory, setCategory, categoryStyle, findInteractions } from '../categories'
 import styles from './MedicineListPage.module.css'
+import { showToast } from '../../../components/common/toast'
 
 // localStorage에서 처방 정보 불러오기
 const getPrescInfo = () => {
@@ -41,6 +42,12 @@ export default function MedicineListPage() {
   const [aiLoading, setAiLoading] = useState(false)
   const [aiText, setAiText] = useState('')
   const [drugInfo, setDrugInfo] = useState(null)
+  // Gemini 약 정보 요약 (GET /api/drugs/summary): { efficacy, foods, foodBasis, notice } / 못 찾으면 null
+  const [summary, setSummary] = useState(null)
+  const [summaryLoading, setSummaryLoading] = useState(false)
+  const [summaryError, setSummaryError] = useState('')
+  const summaryReqId = useRef(0) // 모달을 닫거나 다른 약을 누른 뒤 늦게 온 응답은 버림
+  const [showDetail, setShowDetail] = useState(false) // "자세한 설명 보기" 펼침 여부 (공공데이터 풀 설명)
   // e약은요 정보가 없을 때 대신 보여줄 병용금기 목록: [{ name, reason }]
   const [tabooList, setTabooList] = useState([])
   // 등록된 내 약 중 병용금기인 약: [{ name, reasons }]
@@ -87,19 +94,60 @@ export default function MedicineListPage() {
         setPrescInfo(getPrescInfo())
       } catch {}
     } catch (err) {
-      alert(getErrorMessage(err, '삭제에 실패했습니다. 다시 시도해주세요.'))
+      showToast(getErrorMessage(err, '삭제에 실패했습니다. 다시 시도해주세요.'))
     } finally {
       setDeletingId(null)
     }
   }
 
+  // Gemini 요약은 오래 걸릴 수 있어서 기존 약 정보와 따로 불러온다 (요약이 늦어도 약 정보는 바로 보임)
+  // 로그인한 사용자만 사용 가능. 실패해도 기존 약 정보 화면은 그대로 둔다.
+  const loadSummary = async (name) => {
+    const reqId = ++summaryReqId.current
+    setSummary(null)
+    setSummaryError('')
+    if (!isLoggedIn()) {
+      setSummaryLoading(false)
+      return
+    }
+    setSummaryLoading(true)
+    try {
+      // 서버가 AI 재시도를 하면 10초(기본 제한)를 넘을 수 있어서 이 요청만 60초까지 기다림
+      const res = await client.get('/api/drugs/summary', { params: { itemName: name }, timeout: 60000 })
+      if (reqId !== summaryReqId.current) return
+      // found=false: 공공데이터에 약 정보가 없어 요약하지 않은 것 → 요약 영역을 보여주지 않음
+      setSummary(res.data?.found ? res.data : null)
+    } catch (err) {
+      if (reqId !== summaryReqId.current) return
+      console.error('AI 요약 실패', err)
+      setSummaryError(getErrorMessage(err, 'AI 요약을 불러오지 못했습니다.'))
+    } finally {
+      if (reqId === summaryReqId.current) setSummaryLoading(false)
+    }
+  }
+
+  const closeAiModal = () => {
+    summaryReqId.current++
+    setSummaryLoading(false)
+    setShowDetail(false)
+    setAiModal(null)
+  }
+
+  // 모달 구성: AI 요약을 먼저 보여주고, 공공데이터 풀 설명(또는 병용금기)은 "자세한 설명 보기"를 눌러야 펼침.
+  // AI 요약을 보여줄 수 없을 때(비로그인·요약 실패·약 정보 없음)는 접어 둘 이유가 없어서 바로 펼쳐 보여줌.
+  const hasDetail = !!drugInfo || tabooList.length > 0
+  const aiSummaryShown = summaryLoading || !!summary
+  const detailOpen = !aiSummaryShown || showDetail
+
   const handleAiClick = async (medicine) => {
     setAiModal(medicine)
+    setShowDetail(false)
     setAiLoading(true)
     setAiText('')
     setDrugInfo(null)
     setTabooList([])
     setMyTaboo([])
+    loadSummary(medicine.medicineName)
     // 내 약과의 병용금기 확인 (실패하면 빈 배열)
     const myTabooPromise = checkInteractions(medicine.medicineName, medicines)
     try {
@@ -134,7 +182,6 @@ export default function MedicineListPage() {
       const status = err?.response?.status
       setAiText(`약 정보를 불러오지 못했습니다.${status ? ` (오류 ${status})` : ''} 서버(/api/dur/info) 상태를 확인해주세요.`)
     } finally {
-      // 추후 Gemini API 연동 시 drugInfo를 프롬프트로 전달해 요약 생성
       setMyTaboo(await myTabooPromise)
       setAiLoading(false)
     }
@@ -194,7 +241,7 @@ export default function MedicineListPage() {
   // 수정 저장
   const handleEditSave = async () => {
     if (!editForm.medicineName.trim() || !editForm.alarmTime) {
-      alert('약 이름과 복용 시간을 입력해주세요.')
+      showToast('약 이름과 복용 시간을 입력해주세요.')
       return
     }
     setEditSaving(true)
@@ -228,7 +275,7 @@ export default function MedicineListPage() {
       setEditModal(null)
     } catch (err) {
       console.error('약 수정 실패', err)
-      alert(getErrorMessage(err, '수정에 실패했습니다. 다시 시도해주세요.'))
+      showToast(getErrorMessage(err, '수정에 실패했습니다. 다시 시도해주세요.'))
     } finally {
       setEditSaving(false)
     }
@@ -347,7 +394,7 @@ export default function MedicineListPage() {
 
       {/* AI 복약 설명 시트 */}
       {aiModal && (
-        <div className={styles.modalOverlay} onClick={() => setAiModal(null)}>
+        <div className={styles.modalOverlay} onClick={closeAiModal}>
           <div className={styles.modal} onClick={e => e.stopPropagation()}>
             <div className={styles.modalHandle} />
             <div className={styles.aiHeader}>
@@ -371,7 +418,51 @@ export default function MedicineListPage() {
                   ))}
                 </div>
               )}
-              {drugInfo ? (
+              {(summaryLoading || summary || summaryError) && (
+                <div className={styles.aiSummary}>
+                  <div className={styles.aiSummaryHead}>AI 요약</div>
+                  {summaryLoading ? (
+                    <div className={styles.aiSummaryLoading}>
+                      <div className={styles.spinnerSmall} />
+                      <span>AI가 요약하는 중이에요...</span>
+                    </div>
+                  ) : summaryError ? (
+                    <p className={styles.aiSummaryError}>{summaryError}</p>
+                  ) : (
+                    <>
+                      {summary.efficacy && (
+                        <div className={styles.infoSection}>
+                          <div className={styles.infoLabel}>이럴 때 먹는 약이에요</div>
+                          <p className={styles.aiText}>{summary.efficacy}</p>
+                        </div>
+                      )}
+                      {summary.foods?.length > 0 && (
+                        <div className={styles.infoSection}>
+                          <div className={styles.infoLabel}>같이 먹으면 안 되는 음식</div>
+                          <div className={styles.foodList}>
+                            {summary.foods.map(f => (
+                              <span key={f} className={styles.foodChip}>{f}</span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {summary.notice && <p className={styles.infoCompany}>{summary.notice}</p>}
+                    </>
+                  )}
+                </div>
+              )}
+              {hasDetail && aiSummaryShown && (
+                <button
+                  type="button"
+                  className={styles.detailToggle}
+                  onClick={() => setShowDetail(v => !v)}
+                  aria-expanded={showDetail}
+                >
+                  <span>{showDetail ? '자세한 설명 접기' : '자세한 설명 보기'}</span>
+                  <span className={`${styles.detailArrow} ${showDetail ? styles.detailArrowOpen : ''}`}>▾</span>
+                </button>
+              )}
+              {detailOpen && (drugInfo ? (
                 <div className={styles.aiSections}>
                   {[
                     ['효능', drugInfo.efficacy],
@@ -403,7 +494,7 @@ export default function MedicineListPage() {
                 </div>
               ) : (
                 <p className={styles.aiText}>{aiText}</p>
-              )}
+              ))}
               </>)}
 
               {/* DUR 결과가 없을 때만 앱 내 기본 규칙(소염진통제 중복) 경고 */}
@@ -417,7 +508,7 @@ export default function MedicineListPage() {
               <div className={styles.modalDisclaimer}>
                 AI가 만든 참고용 설명이에요. 정확한 복용 방법은 의사 또는 약사와 상담하세요.
               </div>
-              <button className={styles.saveBtn} onClick={() => setAiModal(null)}>확인</button>
+              <button className={styles.saveBtn} onClick={closeAiModal}>확인</button>
             </div>
           </div>
         </div>

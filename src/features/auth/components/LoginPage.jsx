@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { login, getErrorMessage } from '../api/authApi'
 import { hasGuestMedications, migrateGuestMedications } from '../../medicine/api/medicationStore'
 import Icon from '../../../components/common/Icon'
+import { showToast } from '../../../components/common/toast'
 import styles from './Auth.module.css'
 
 export default function LoginPage() {
@@ -29,10 +30,14 @@ export default function LoginPage() {
       localStorage.setItem('token', token)
       localStorage.setItem('nickname', name)
       // 로그인 전에 등록한 약을 계정으로 옮김 (실패해도 로그인은 진행, 남은 약은 다음 로그인 때 다시 시도)
+      let moved = 0
       if (guestHasMeds) {
-        const moved = await migrateGuestMedications().catch(() => 0)
-        if (moved > 0) alert(`로그인 전에 등록한 약 ${moved}건을 계정으로 옮겼어요.`)
+        moved = await migrateGuestMedications().catch(() => 0)
       }
+      // alert 대신 잠시 보였다가 사라지는 초록 알림 (화면이 바뀐 뒤에도 유지됨)
+      showToast(moved > 0
+        ? `로그인 되었습니다! 로그인 전에 등록한 약 ${moved}건을 계정으로 옮겼어요.`
+        : '로그인 되었습니다!')
       navigate('/home', { replace: true })
     } catch (err) {
       setError(getErrorMessage(err, '이메일 또는 비밀번호가 올바르지 않습니다.'))

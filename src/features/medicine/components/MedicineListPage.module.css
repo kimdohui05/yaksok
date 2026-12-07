@@ -312,3 +312,36 @@
 .tabooName { font-size: 13px; font-weight: 600; color: var(--text); }
 .tabooReason { font-size: 12px; color: var(--danger); }
 .aiWarn { display: flex; flex-direction: column; gap: 4px; }
+
+/* Gemini 약 정보 요약 (효능 + 같이 먹으면 안 되는 음식) */
+.aiSummary {
+  display: flex; flex-direction: column; gap: 12px;
+  background: #F0FAFC; border: 1.5px solid #CDEFF5;
+  border-radius: 12px; padding: 12px 14px;
+}
+.aiSummaryHead { font-size: 12.5px; font-weight: 800; color: var(--tab-active); }
+.aiSummaryLoading { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-sub); }
+.aiSummaryError { font-size: 12.5px; color: var(--text-sub); line-height: 1.55; }
+.spinnerSmall {
+  width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid var(--border);
+  border-top-color: var(--tab-active);
+  animation: spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+/* "자세한 설명 보기" 펼침 버튼 */
+.detailToggle {
+  display: flex; align-items: center; justify-content: space-between;
+  width: 100%; padding: 13px 14px;
+  background: #fff; border: 1.5px solid var(--border); border-radius: 12px;
+  font-size: 13.5px; font-weight: 700; color: var(--text);
+  font-family: inherit; cursor: pointer;
+}
+.detailArrow { color: var(--tab-active); font-size: 15px; transition: transform 0.2s; }
+.detailArrowOpen { transform: rotate(180deg); }
+.foodList { display: flex; flex-wrap: wrap; gap: 6px; }
+.foodChip {
+  font-size: 12.5px; font-weight: 600; color: #C0444C;
+  background: #FFF5F5; border: 1px solid #FFCDD2;
+  padding: 4px 10px; border-radius: 12px;
+}
