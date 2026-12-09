@@ -27,8 +27,8 @@ public class MedicationEntity {
     @Column(nullable = false, length = 50)
     private String medicineName;
 
-    @Column(nullable = false)
-    private LocalTime alarmTime; // 예: 08:00
+    /** 알림 시간 (예: 08:00). '필요 시' 복용 약은 정해진 시간이 없어 null 이고, 알림도 가지 않는다 */
+    private LocalTime alarmTime;
 
     /** 처방 시작일. 없으면 기간 제한 없이 매일 알림 (이 칸이 생기기 전에 저장한 약) */
     private LocalDate startDate;

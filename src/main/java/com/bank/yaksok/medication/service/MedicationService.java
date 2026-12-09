@@ -32,9 +32,7 @@ public class MedicationService {
         UserEntity user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
 
-        if (request.alarmTime() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "알림 시간을 입력해 주세요.");
-        }
+        // alarmTime 이 없으면 '필요 시' 복용 약 (알림 없이 저장)
         checkDays(request.days());
         String medicineName = checkMedicineName(request);
 
