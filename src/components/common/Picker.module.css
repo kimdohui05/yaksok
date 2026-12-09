@@ -20,6 +20,9 @@
 .fieldValue { color: var(--text); font-weight: 600; }
 .fieldPlaceholder { color: var(--text-sub); }
 .fieldIcon { color: var(--tab-active); flex-shrink: 0; }
+/* 빈 칸 오류 (예: 저장할 때 시간이 비어 있음) */
+.fieldError, .fieldError:hover, .fieldError:focus-visible { border-color: var(--danger); background: #FFF6F6; }
+.fieldError .fieldPlaceholder, .fieldError .fieldIcon { color: var(--danger); }
 
 /* 바텀시트 */
 .overlay {
@@ -94,34 +97,61 @@
   font-size: 26px; font-weight: 800; color: var(--text);
   padding: 8px 0 14px;
 }
-.segment {
-  display: grid; grid-template-columns: 1fr 1fr;
-  padding: 4px; border-radius: 12px; background: var(--bg);
-  margin-bottom: 14px;
-}
-.segmentBtn {
-  padding: 10px; border-radius: 9px; border: none; background: none;
-  font-size: 14px; font-weight: 700; color: var(--text-sub);
-  font-family: inherit; cursor: pointer;
-}
-.segmentActive { background: #fff; color: var(--tab-active); box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
 
-.pickLabel { font-size: 12px; font-weight: 700; color: var(--text-sub); margin: 4px 0 8px; }
-.pickHint { margin-left: 4px; font-size: 11px; font-weight: 500; color: var(--text-sub); opacity: 0.8; }
-.pickLabel .pickHint:first-child { margin-left: 0; }
-.chipGrid {
-  display: grid; grid-template-columns: repeat(6, 1fr);
-  gap: 6px; margin-bottom: 12px;
+/* 빠른 선택: 아침 / 점심 / 저녁 */
+.presetRow {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 8px; margin-bottom: 14px;
 }
-.chipGrid5 { grid-template-columns: repeat(5, 1fr); }
-.chip {
-  padding: 10px 0; border-radius: 10px;
+.presetBtn {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 10px 0; border-radius: 12px;
   border: 1.5px solid var(--border); background: #fff;
-  font-size: 14px; font-weight: 600; color: var(--text);
   font-family: inherit; cursor: pointer;
+  transition: border-color 0.13s, background 0.13s;
 }
-.chip:hover { border-color: var(--tab-active); }
-.chipActive, .chipActive:hover { background: var(--tab-active); border-color: var(--tab-active); color: #fff; }
+.presetBtn:hover { border-color: var(--tab-active); }
+.presetLabel { font-size: 14px; font-weight: 700; color: var(--text); }
+.presetTime { font-size: 12px; color: var(--text-sub); }
+.presetActive, .presetActive:hover { background: var(--tab-active); border-color: var(--tab-active); }
+.presetActive .presetLabel, .presetActive .presetTime { color: #fff; }
+
+/* 휠: 오전/오후 · 시 · 분 (한 칸 44px, 5칸 보임, 가운데 칸이 선택값) */
+.wheelBox {
+  --wheel-item: 44px;
+  position: relative;
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  height: calc(var(--wheel-item) * 5);
+  margin-bottom: 16px;
+}
+.wheelHighlight {
+  position: absolute; left: 0; right: 0;
+  top: calc(var(--wheel-item) * 2); height: var(--wheel-item);
+  border-radius: 12px; background: var(--bg);
+  pointer-events: none;
+}
+.wheel {
+  position: relative;
+  height: 100%;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior: contain;
+  /* 첫 칸·마지막 칸도 가운데에 올 수 있게 위아래 2칸 여백 */
+  padding: calc(var(--wheel-item) * 2) 0;
+  scrollbar-width: none;
+  /* 위아래로 갈수록 흐리게 */
+  mask-image: linear-gradient(to bottom, transparent, #000 35%, #000 65%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 35%, #000 65%, transparent);
+}
+.wheel::-webkit-scrollbar { display: none; }
+.wheelItem {
+  height: var(--wheel-item);
+  display: flex; align-items: center; justify-content: center;
+  scroll-snap-align: center;
+  font-size: 18px; font-weight: 500; color: var(--text-sub);
+  cursor: pointer; user-select: none;
+}
+.wheelItemActive { font-size: 22px; font-weight: 700; color: var(--text); }
 
 .confirmBtn {
   width: 100%; margin-top: 4px; padding: 14px;

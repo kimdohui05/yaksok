@@ -240,8 +240,24 @@ export default function MedicineListPage() {
 
   // 수정 저장
   const handleEditSave = async () => {
-    if (!editForm.medicineName.trim() || !editForm.alarmTime) {
-      showToast('약 이름과 복용 시간을 입력해주세요.')
+    // '필요 시' 약(원래 시간 없음)은 시간을 비워 둔 채 저장 가능, 시간을 고르면 일반 약이 됨
+    // 시간 있는 약은 시간 필수 (서버가 수정 때 빈 시간을 '기존 값 유지'로 처리해서 '필요 시'로 바꿀 수 없음)
+    const asNeeded = !editModal.alarmTime
+    if (!editForm.medicineName.trim() || (!asNeeded && !editForm.alarmTime)) {
+      showToast(asNeeded ? '약 이름을 입력해주세요.' : '약 이름과 복용 시간을 입력해주세요.')
+      return
+    }
+    // 중복 확인: 내 약 목록의 다른 기록과 "같은 이름 + 같은 시간"이면 저장하지 않음 ('필요 시' 약끼리도 포함)
+    // 시간을 비워 두면 서버는 기존 시간을 유지하므로, 비교도 기존 시간으로 함
+    const newName = editForm.medicineName.trim()
+    const newTime = editForm.alarmTime || formatTime(editModal.alarmTime)
+    const duplicate = medicines.some(m =>
+      m.id !== editModal.id &&
+      (m.medicineName || '').trim() === newName &&
+      formatTime(m.alarmTime) === newTime
+    )
+    if (duplicate) {
+      showToast('이미 같은 시간에 등록된 약이에요.')
       return
     }
     setEditSaving(true)
@@ -249,7 +265,7 @@ export default function MedicineListPage() {
       const days = Number(editForm.days)
       const updated = await updateMedication(editModal.id, {
         medicineName: editForm.medicineName.trim(),
-        alarmTime: editForm.alarmTime + ':00',
+        alarmTime: editForm.alarmTime ? editForm.alarmTime + ':00' : undefined,
         // 서버는 이 기간에만 알림을 보냄 (비워 두면 기존 값 유지)
         startDate: editForm.startDate || undefined,
         days: days >= 1 && days <= 365 ? days : undefined,
@@ -338,10 +354,13 @@ export default function MedicineListPage() {
                     <div className={styles.name}>{m.medicineName}</div>
                     <div className={styles.metaRow}>
                       <span className={styles.categoryChip} style={categoryStyle(category)}>{category}</span>
-                      {m.alarmTime && (
+                      {m.alarmTime ? (
                         <span className={styles.time}>
                           <Icon name="clock" size={12} /> {formatTime(m.alarmTime)}
                         </span>
+                      ) : (
+                        // 시간 없이 저장된 약 = '필요 시' 복용 약 (알림 없음)
+                        <span className={styles.time}>필요 시 복용</span>
                       )}
                     </div>
                   </div>
@@ -542,10 +561,11 @@ export default function MedicineListPage() {
                 </select>
               </label>
               <div className={styles.editField}>
-                <span>복용 시간</span>
+                <span>복용 시간{!editModal.alarmTime && ' (필요 시 복용 약은 비워 두세요)'}</span>
                 <TimeField
                   value={editForm.alarmTime}
                   onChange={val => setEditForm(f => ({ ...f, alarmTime: val }))}
+                  placeholder={editModal.alarmTime ? '시간 선택' : '필요 시 (알림 없음)'}
                 />
               </div>
               <div className={styles.editField}>

@@ -56,6 +56,8 @@ export default function AlarmPage() {
       .then(data => {
         setMedSchedule(data
           .map(m => ({ id: m.id, medicine: m.medicineName, time: formatTime(m.alarmTime) }))
+          // 시간 없는 '필요 시' 약은 알림이 없으므로 복약 일정에서 뺌
+          .filter(m => m.time)
           .sort((a, b) => a.time.localeCompare(b.time)))
       })
       .catch(err => console.error('약 목록 불러오기 실패', err))

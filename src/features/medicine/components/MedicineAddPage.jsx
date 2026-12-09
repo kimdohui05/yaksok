@@ -9,7 +9,7 @@ import MedicineNameInput from './MedicineNameInput'
 import { analyzePrescription, defaultTimes, resizeTimes } from '../utils/prescription'
 import { checkInteractions } from '../utils/durCheck'
 import { checkMedicineName } from '../utils/nameCheck'
-import { listMedications, addMedication } from '../api/medicationStore'
+import { listMedications, addMedication, isLoggedIn } from '../api/medicationStore'
 import { CATEGORIES, guessCategory, setCategory } from '../categories'
 import { showToast } from '../../../components/common/toast'
 
@@ -23,6 +23,24 @@ const ANALYZE_STAGES = [
 ]
 const DAY_CHIPS = [3, 5, 7, 14, 30]
 
+// 복용 횟수 '필요 시' = 정해진 시간 없이 필요할 때만 먹는 약 → 시간 없이 저장, 알림 없음
+const isAsNeeded = (m) => m.frequency === '필요 시'
+const AS_NEEDED = 'as-needed' // 저장할 때 '시간 없는 1건'을 나타내는 표시
+
+// 서버 alarmTime ("08:00:00" 또는 [8, 0, 0]) → "08:00", 없으면 '' ('필요 시' 약)
+const toHM = (t) => {
+  if (!t) return ''
+  if (Array.isArray(t)) return `${String(t[0]).padStart(2, '0')}:${String(t[1]).padStart(2, '0')}`
+  return String(t).slice(0, 5)
+}
+// 중복 확인용 키: 약 이름 + 시간
+const slotKey = (name, hm) => `${(name || '').trim()}|${hm}`
+// "08:00" → "오전 8:00"
+const koTime = (hm) => {
+  const [h, m] = hm.split(':').map(Number)
+  return `${h < 12 ? '오전' : '오후'} ${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')}`
+}
+
 export default function MedicineAddPage() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -32,7 +50,8 @@ export default function MedicineAddPage() {
 
   // 입력 방식 선택: 'photo' | 'manual'
   // 홈의 '촬영 시작'에서 들어오면 바로 사진 모드
-  const [inputMode, setInputMode] = useState(location.state?.mode || null)
+  // 게스트는 홈의 '촬영 시작'으로 들어와도 바로 사진 모드로 가지 않고 선택 화면(로그인 안내)부터
+  const [inputMode, setInputMode] = useState(isLoggedIn() ? (location.state?.mode || null) : null)
 
   // 공통 상태
   const [step, setStep] = useState(1)
@@ -41,6 +60,7 @@ export default function MedicineAddPage() {
   // verified: true 확인된 약 / false 확인되지 않은 약(저장 전 경고) / null 판단 불가
   const [meds, setMeds] = useState([])
   const [saving, setSaving] = useState(false)
+  const [showTimeErrors, setShowTimeErrors] = useState(false) // 저장이 빈 시간 칸 때문에 막힌 뒤 → 빈 칸 빨간 테두리
   // DUR 병용금기 경고: { [약 key]: [{ name, reasons }] }
   const [interactions, setInteractions] = useState({})
 
@@ -93,6 +113,7 @@ export default function MedicineAddPage() {
   }
 
   const resetToModeSelect = () => {
+    setShowTimeErrors(false)
     setInteractions({})
     setMeds([])
     setInputMode(null)
@@ -193,23 +214,32 @@ export default function MedicineAddPage() {
     setMeds(prev => prev.map(m => (m.key === key ? { ...m, ...patch } : m)))
 
   // 하루 N회를 고르면 시간 칸을 N개로 맞춤 (이미 고른 시간은 지우지 않음, '필요 시'는 그대로)
+  // 약 하나를 바꾸고, 빨간 테두리가 켜져 있는데 빈 시간 칸이 다 없어졌으면 끔
+  // (다 채운 뒤에 '＋ 시간 추가'로 만든 새 칸은 빨갛게 보이지 않도록)
+  const changeMed = (key, fn) => {
+    const next = meds.map(m => (m.key === key ? fn(m) : m))
+    setMeds(next)
+    if (showTimeErrors && !next.some(m => !isAsNeeded(m) && m.times.some(t => !t))) setShowTimeErrors(false)
+  }
+
   const changeFrequency = (key, value) => {
     const n = Number(value.match(/하루 (\d)회/)?.[1])
-    setMeds(prev => prev.map(m => (m.key === key
-      ? (n ? { ...m, frequency: value, times: resizeTimes(m.times, n) } : { ...m, frequency: value })
-      : m)))
+    changeMed(key, m => (n ? { ...m, frequency: value, times: resizeTimes(m.times, n) } : { ...m, frequency: value }))
   }
 
   const addTime = (key) =>
     setMeds(prev => prev.map(m => (m.key === key ? { ...m, times: [...m.times, ''] } : m)))
   const removeTime = (key, i) =>
-    setMeds(prev => prev.map(m =>
-      m.key === key ? { ...m, times: m.times.filter((_, idx) => idx !== i) } : m
-    ))
-  const updateTime = (key, i, val) =>
-    setMeds(prev => prev.map(m =>
-      m.key === key ? { ...m, times: m.times.map((t, idx) => (idx === i ? val : t)) } : m
-    ))
+    changeMed(key, m => ({ ...m, times: m.times.filter((_, idx) => idx !== i) }))
+  // 같은 약의 다른 칸에 이미 있는 시간이면 막음 (그 칸은 원래 값 유지). 다른 약끼리는 같은 시간이어도 됨
+  const updateTime = (key, i, val) => {
+    const med = meds.find(m => m.key === key)
+    if (med && med.times.some((t, idx) => idx !== i && t === val)) {
+      showToast('이미 추가된 시간이에요.')
+      return
+    }
+    changeMed(key, m => ({ ...m, times: m.times.map((t, idx) => (idx === i ? val : t)) }))
+  }
 
   // 사진 모드에서 약 이름을 고치면 다시 확인 (고친 뒤 칸을 벗어날 때)
   const recheckName = async (key, name) => {
@@ -271,10 +301,24 @@ export default function MedicineAddPage() {
       showToast('약 이름이 비어 있는 항목이 있습니다.')
       return false
     }
-    if (meds.some(m => m.times.filter(t => t).length === 0)) {
-      showToast('복용 시간을 약마다 최소 1개 입력해주세요.')
-      return false
+    // 빈 시간 칸 확인 ('필요 시' 약은 정해진 시간이 없어서 뺌)
+    // 막히면 빈 칸에 빨간 테두리 (시간을 고르면 그 칸은 사라짐)
+    for (const m of meds) {
+      if (isAsNeeded(m)) continue
+      const filled = m.times.filter(t => t).length
+      const empty = m.times.length - filled
+      const n = Number(m.frequency.match(/하루 (\d)회/)?.[1]) || 0
+      let message = ''
+      if (filled === 0) message = `${m.name.trim()}: 복용 시간을 입력해주세요.`
+      else if (n && filled < n) message = `${m.name.trim()}: 하루 ${n}회인데 시간이 ${filled}개만 입력됐어요.`
+      else if (empty > 0) message = `${m.name.trim()}: 비어 있는 시간 칸이 있어요.\n시간을 고르거나 칸을 지워주세요.`
+      if (message) {
+        setShowTimeErrors(true)
+        showToast(message)
+        return false
+      }
     }
+    setShowTimeErrors(false)
     return true
   }
 
@@ -293,16 +337,32 @@ export default function MedicineAddPage() {
     setSaving(true)
     const idsByKey = {} // 약 key -> 저장된 id들 (약마다 투약 일수가 달라서 따로 모음)
     const saved = {} // key -> 등록된 시간 값들 (실패 시 중복 등록 방지용)
+    const skipped = {} // key -> 이미 등록돼 있어서 건너뛴 시간 값들
+    const skippedLabels = [] // 안내용 "• 타이레놀정500mg 오전 8:00"
     let failed = false
     let failMessage = ''
 
+    // 이미 등록된 내 약과 "같은 이름 + 같은 시간"은 다시 저장하지 않음 (목록을 못 불러오면 확인 없이 진행)
+    const existing = await listMedications().catch(() => [])
+    const registered = new Set(existing.map(e => slotKey(e.medicineName, toHM(e.alarmTime))))
+
     try {
       for (const m of meds) {
-        for (const t of m.times.filter(t => t)) {
+        // '필요 시' 약은 시간 없이 1건만 저장 (서버가 알림을 보내지 않음). 입력해 둔 시간이 있어도 무시
+        // 일반 약은 복용 시간마다 1건씩 저장 (같은 시간이 두 칸에 있어도 1건만)
+        const slots = isAsNeeded(m) ? [AS_NEEDED] : [...new Set(m.times.filter(t => t))]
+        for (const t of slots) {
+          const sk = slotKey(m.name, t === AS_NEEDED ? '' : t)
+          if (registered.has(sk)) {
+            (skipped[m.key] ||= []).push(t)
+            skippedLabels.push(`• ${m.name.trim()} ${t === AS_NEEDED ? '필요 시' : koTime(t)}`)
+            continue
+          }
+          registered.add(sk) // 이번에 같은 약이 두 줄로 들어와도 1건만
           const days = Number(m.days)
           const savedMed = await addMedication({
             medicineName: m.name.trim(),
-            alarmTime: t + ':00',
+            alarmTime: t === AS_NEEDED ? undefined : t + ':00',
             // 서버는 이 기간에만 알림을 보냄 (없으면 계속)
             startDate: prescriptionDate || undefined,
             days: days >= 1 && days <= 365 ? days : undefined,
@@ -349,21 +409,33 @@ export default function MedicineAddPage() {
 
     setSaving(false)
 
+    const anySaved = Object.keys(saved).length > 0
+    const skippedText = skippedLabels.join('\n')
+
     if (!failed) {
-      showToast('약이 등록되었습니다!')
+      if (!anySaved && skippedLabels.length > 0) {
+        // 전부 이미 등록된 시간이면 저장할 것이 없음 → 화면에 그대로 머묾
+        showToast(`이미 등록된 약이에요.\n${skippedText}`)
+        return
+      }
+      showToast(skippedLabels.length > 0
+        ? `약이 등록되었습니다!\n이미 등록된 시간은 빼고 등록했어요.\n${skippedText}`
+        : '약이 등록되었습니다!')
       navigate('/medicine')
       return
     }
 
-    // 일부만 등록된 경우: 등록된 시간은 빼고 남은 것만 다시 등록하도록
-    const anySaved = Object.keys(saved).length > 0
+    // 일부만 등록된 경우: 등록된 시간(+이미 있어서 건너뛴 시간)은 빼고 남은 것만 다시 등록하도록
     setMeds(prev =>
       prev
+        // '필요 시' 약은 저장됐거나 이미 있으면 빼고, 아직이면 그대로 남김 (시간 칸이 비어 있어도 지우지 않음)
+        .filter(m => !(isAsNeeded(m) && (saved[m.key] || skipped[m.key])))
         .map(m => {
-          const done = saved[m.key]
-          return done ? { ...m, times: m.times.filter(t => t && !done.includes(t)) } : m
+          if (isAsNeeded(m)) return m
+          const done = [...(saved[m.key] || []), ...(skipped[m.key] || [])]
+          return done.length ? { ...m, times: m.times.filter(t => t && !done.includes(t)) } : m
         })
-        .filter(m => m.times.length > 0)
+        .filter(m => isAsNeeded(m) || m.times.length > 0)
     )
     const base = anySaved
       ? '일부만 등록되었습니다. 남은 항목만 다시 등록해주세요.'
@@ -377,6 +449,18 @@ export default function MedicineAddPage() {
   }
 
   const isPhoto = inputMode === 'photo'
+
+  // 게스트(로그인 안 함): 약 이름 확인·처방전 인식 API가 로그인 전용이라
+  // 등록 방법 선택 화면은 그대로 보여주되, 카드는 흐리게 + 누르면 안내, 아래에 로그인 안내
+  // (하단 탭·홈·약 목록·마이페이지 어디서 들어와도 이 화면에서 막힘)
+  const guest = !isLoggedIn()
+  const pickMode = (mode) => {
+    if (guest) {
+      showToast('로그인 후 약을 등록할 수 있어요.')
+      return
+    }
+    setInputMode(mode)
+  }
 
   return (
     <div className={styles.container}>
@@ -419,7 +503,7 @@ export default function MedicineAddPage() {
             <div className={styles.photoGuideDesc}>사진 촬영 또는 직접 입력 중 선택하세요</div>
           </div>
 
-          <div className={`${styles.modeCard} ${styles.modeCardMain}`} onClick={() => setInputMode('photo')}>
+          <div className={`${styles.modeCard} ${styles.modeCardMain} ${guest ? styles.modeCardLocked : ''}`} onClick={() => pickMode('photo')}>
             <span className={`${styles.modeIcon} ${styles.modeIconMain}`}><Icon name="camera" size={22} /></span>
             <div className={styles.modeInfo}>
               <div className={styles.modeTitle}>처방전 / 약봉투 촬영</div>
@@ -429,7 +513,7 @@ export default function MedicineAddPage() {
             <Icon name="chevronRight" size={18} className={styles.modeArrow} />
           </div>
 
-          <div className={styles.modeCard} onClick={() => setInputMode('manual')}>
+          <div className={`${styles.modeCard} ${guest ? styles.modeCardLocked : ''}`} onClick={() => pickMode('manual')}>
             <span className={styles.modeIcon}><Icon name="pencil" size={20} /></span>
             <div className={styles.modeInfo}>
               <div className={styles.modeTitle}>약 이름 직접 입력</div>
@@ -437,6 +521,14 @@ export default function MedicineAddPage() {
             </div>
             <Icon name="chevronRight" size={18} className={styles.modeArrow} />
           </div>
+
+          {guest && (
+            <div className={styles.loginRequired}>
+              <div className={styles.loginRequiredTitle}>로그인 후 약을 등록할 수 있어요</div>
+              <div className={styles.loginRequiredDesc}>약 이름 확인과 처방전 인식은 로그인한 사용자만 사용할 수 있어요.</div>
+              <button className={styles.loginRequiredBtn} onClick={() => navigate('/login')}>로그인하기</button>
+            </div>
+          )}
 
           <div className={styles.disclaimer}>
             본 서비스는 의학적 소견을 대체하지 않습니다. 반드시 의사 또는 약사와 상담하세요.
@@ -699,15 +791,22 @@ export default function MedicineAddPage() {
 
               <div className={styles.formGroup}>
                 <label className={styles.label}>복용 시간</label>
-                {m.times.map((t, i) => (
-                  <div key={i} className={styles.timeRow}>
-                    <TimeField value={t} onChange={val => updateTime(m.key, i, val)} />
-                    {m.times.length > 1 && (
-                      <button className={styles.removeBtn} onClick={() => removeTime(m.key, i)}><Icon name="close" size={16} strokeWidth={2.4} /></button>
-                    )}
-                  </div>
-                ))}
-                <button className={styles.addTimeBtn} onClick={() => addTime(m.key)}>＋ 시간 추가</button>
+                {isAsNeeded(m) ? (
+                  // '필요 시' 약은 정해진 시간이 없어서 시간 칸 대신 안내만 보여줌
+                  <p className={styles.asNeededNote}>필요할 때 복용하는 약은 알림이 울리지 않아요.</p>
+                ) : (
+                  <>
+                    {m.times.map((t, i) => (
+                      <div key={i} className={styles.timeRow}>
+                        <TimeField value={t} onChange={val => updateTime(m.key, i, val)} error={showTimeErrors && !t} />
+                        {m.times.length > 1 && (
+                          <button className={styles.removeBtn} onClick={() => removeTime(m.key, i)}><Icon name="close" size={16} strokeWidth={2.4} /></button>
+                        )}
+                      </div>
+                    ))}
+                    <button className={styles.addTimeBtn} onClick={() => addTime(m.key)}>＋ 시간 추가</button>
+                  </>
+                )}
               </div>
             </div>
           ))}

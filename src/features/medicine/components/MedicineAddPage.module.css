@@ -207,6 +207,29 @@
 }
 .addTimeBtn:hover { border-color: var(--primary); color: var(--primary); }
 
+/* 게스트: 등록 방법 카드는 흐리게 (누르면 안내만), 아래에 로그인 안내 */
+.modeCardLocked { opacity: 0.5; }
+.modeCardLocked:hover { border-color: var(--border); box-shadow: none; }
+.loginRequired {
+  display: flex; flex-direction: column; align-items: center;
+  gap: 6px; padding: 18px 16px; text-align: center;
+  border-radius: 16px; background: #F5FCFD; border: 1.5px solid var(--tab-active);
+}
+.loginRequiredTitle { font-size: 15px; font-weight: 700; color: var(--text); }
+.loginRequiredDesc { font-size: 12.5px; color: var(--text-sub); line-height: 1.5; }
+.loginRequiredBtn {
+  margin-top: 8px; padding: 11px 28px; border: none; border-radius: 12px;
+  background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+  color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit;
+}
+
+/* '필요 시' 약: 시간 칸 대신 보여주는 안내 */
+.asNeededNote {
+  margin: 0; padding: 12px 14px; border-radius: 12px;
+  background: #F5FCFD; border: 1.5px solid var(--border);
+  font-size: 13px; color: var(--text-sub); line-height: 1.5;
+}
+
 .btnGroup {
   display: flex;
   flex-direction: column;

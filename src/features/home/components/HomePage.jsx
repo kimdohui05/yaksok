@@ -101,15 +101,20 @@ export default function HomePage() {
   const now = new Date()
   const nowStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
   const isDone = (m) => doneSet.has(String(m.id))
-  const doneCnt = meds.filter(isDone).length
-  const totalCnt = meds.length
+  // 시간 없는 약 = '필요 시' 복용 약 → 진행률·다음 복용에서 빼고, 목록에서는 맨 아래에 '필요 시'로 표시
+  const isAsNeeded = (m) => !m.time
+  const timedMeds = meds.filter(m => !isAsNeeded(m))
+  const listMeds = [...timedMeds, ...meds.filter(isAsNeeded)]
+  const doneCnt = timedMeds.filter(isDone).length
+  const totalCnt = timedMeds.length
   const pct = totalCnt > 0 ? Math.round(doneCnt / totalCnt * 100) : 0
   // 아직 안 먹은 약 중 지금 이후 가장 빠른 것, 없으면 남은 것 중 첫 번째
-  const pending = meds.filter(m => !isDone(m))
+  const pending = timedMeds.filter(m => !isDone(m))
   const nextMed = pending.find(m => m.time >= nowStr) || pending[0]
 
   const status = (m) => {
     if (isDone(m)) return 'done'
+    if (isAsNeeded(m)) return 'asNeeded'
     return m.time && m.time < nowStr ? 'missed' : 'upcoming'
   }
 
@@ -141,12 +146,12 @@ export default function HomePage() {
       </header>
 
       <div className={styles.content}>
-        {/* 게스트 안내: 로그인 없이도 쓸 수 있지만, 로그인하면 계정에 저장 */}
+        {/* 게스트 안내: 둘러보기만 가능, 약 등록·알림은 로그인 필요 */}
         {!loggedIn && (
           <div className={styles.guestBanner}>
             <div className={styles.guestText}>
-              <div className={styles.guestTitle}>로그인 없이 사용 중이에요</div>
-              <div className={styles.guestDesc}>등록한 약은 이 기기에만 저장돼요. 로그인하면 계정으로 옮겨져요.</div>
+              <div className={styles.guestTitle}>로그인 없이 둘러보는 중이에요</div>
+              <div className={styles.guestDesc}>로그인하면 약을 등록하고 복약 알림을 받을 수 있어요.</div>
             </div>
             <button className={styles.guestBtn} onClick={() => navigate('/login')}>로그인</button>
           </div>
@@ -209,7 +214,10 @@ export default function HomePage() {
             ) : (
               <div className={styles.heroCard}>
                 <div className={styles.heroLabel}>오늘 복약</div>
-                <div className={styles.heroTitle}>오늘 약을 모두 먹었어요!</div>
+                <div className={styles.heroTitle}>
+                  {/* '필요 시' 약만 있으면 오늘 정해진 시간에 먹을 약이 없음 */}
+                  {totalCnt === 0 ? '정해진 시간에 먹을 약이 없어요' : '오늘 약을 모두 먹었어요!'}
+                </div>
               </div>
             )}
 
@@ -230,13 +238,13 @@ export default function HomePage() {
               <div className={styles.cardHeader}>
                 <span className={styles.cardTitle}>오늘 복약 목록</span>
               </div>
-              {meds.map(m => {
+              {listMeds.map(m => {
                 const s = status(m)
                 return (
                   <div key={m.id} className={styles.medItem} onClick={() => toggleDone(m.id)}>
                     <div className={styles.medInfo}>
                       <div className={`${styles.medName} ${s === 'done' ? styles.medNameDone : ''}`}>{m.name}</div>
-                      <div className={styles.medTime}>{toKoreanTime(m.time)}</div>
+                      <div className={styles.medTime}>{isAsNeeded(m) ? '필요 시 복용' : toKoreanTime(m.time)}</div>
                     </div>
                     {s === 'done' && (
                       <span className={styles.checkCircle}><Icon name="check" size={14} strokeWidth={3} /></span>
