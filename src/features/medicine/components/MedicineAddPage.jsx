@@ -50,8 +50,10 @@ export default function MedicineAddPage() {
 
   // 입력 방식 선택: 'photo' | 'manual'
   // 홈의 '촬영 시작'에서 들어오면 바로 사진 모드
-  // 게스트는 홈의 '촬영 시작'으로 들어와도 바로 사진 모드로 가지 않고 선택 화면(로그인 안내)부터
-  const [inputMode, setInputMode] = useState(isLoggedIn() ? (location.state?.mode || null) : null)
+  // 게스트는 홈의 '촬영 시작'으로 들어와도 바로 사진 모드로 가지 않고 선택 화면(로그인 안내)부터 (직접 입력은 게스트도 가능)
+  const [inputMode, setInputMode] = useState(
+    isLoggedIn() || location.state?.mode === 'manual' ? (location.state?.mode || null) : null
+  )
 
   // 공통 상태
   const [step, setStep] = useState(1)
@@ -450,13 +452,12 @@ export default function MedicineAddPage() {
 
   const isPhoto = inputMode === 'photo'
 
-  // 게스트(로그인 안 함): 약 이름 확인·처방전 인식 API가 로그인 전용이라
-  // 등록 방법 선택 화면은 그대로 보여주되, 카드는 흐리게 + 누르면 안내, 아래에 로그인 안내
-  // (하단 탭·홈·약 목록·마이페이지 어디서 들어와도 이 화면에서 막힘)
+  // 게스트(로그인 안 함): 처방전 촬영(AI 인식)은 로그인 전용이라 카드는 흐리게 + 누르면 안내, 아래에 로그인 안내
+  // 직접 입력은 게스트도 가능 (약 이름 연관검색어·이름 확인은 로그인 없이 쓸 수 있고, 약은 이 기기에만 저장됨)
   const guest = !isLoggedIn()
   const pickMode = (mode) => {
-    if (guest) {
-      showToast('로그인 후 약을 등록할 수 있어요.')
+    if (guest && mode === 'photo') {
+      showToast('처방전 촬영은 로그인 후 사용할 수 있어요.')
       return
     }
     setInputMode(mode)
@@ -513,7 +514,7 @@ export default function MedicineAddPage() {
             <Icon name="chevronRight" size={18} className={styles.modeArrow} />
           </div>
 
-          <div className={`${styles.modeCard} ${guest ? styles.modeCardLocked : ''}`} onClick={() => pickMode('manual')}>
+          <div className={styles.modeCard} onClick={() => pickMode('manual')}>
             <span className={styles.modeIcon}><Icon name="pencil" size={20} /></span>
             <div className={styles.modeInfo}>
               <div className={styles.modeTitle}>약 이름 직접 입력</div>
@@ -524,8 +525,8 @@ export default function MedicineAddPage() {
 
           {guest && (
             <div className={styles.loginRequired}>
-              <div className={styles.loginRequiredTitle}>로그인 후 약을 등록할 수 있어요</div>
-              <div className={styles.loginRequiredDesc}>약 이름 확인과 처방전 인식은 로그인한 사용자만 사용할 수 있어요.</div>
+              <div className={styles.loginRequiredTitle}>처방전 촬영은 로그인 후 사용할 수 있어요</div>
+              <div className={styles.loginRequiredDesc}>직접 입력한 약은 이 기기에만 저장돼요. 로그인하면 내 계정으로 옮기고 복약 알림도 받을 수 있어요.</div>
               <button className={styles.loginRequiredBtn} onClick={() => navigate('/login')}>로그인하기</button>
             </div>
           )}

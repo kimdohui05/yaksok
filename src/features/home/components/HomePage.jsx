@@ -146,12 +146,12 @@ export default function HomePage() {
       </header>
 
       <div className={styles.content}>
-        {/* 게스트 안내: 둘러보기만 가능, 약 등록·알림은 로그인 필요 */}
+        {/* 게스트 안내: 약 직접 입력은 가능, 처방전 촬영·복약 알림은 로그인 필요 */}
         {!loggedIn && (
           <div className={styles.guestBanner}>
             <div className={styles.guestText}>
               <div className={styles.guestTitle}>로그인 없이 둘러보는 중이에요</div>
-              <div className={styles.guestDesc}>로그인하면 약을 등록하고 복약 알림을 받을 수 있어요.</div>
+              <div className={styles.guestDesc}>로그인하면 처방전 촬영과 복약 알림을 쓸 수 있어요.</div>
             </div>
             <button className={styles.guestBtn} onClick={() => navigate('/login')}>로그인</button>
           </div>
