@@ -22,7 +22,7 @@ public class DrugVerifyController {
     private final DrugNameVerifier drugNameVerifier;
 
     /**
-     * 약 이름 확인. 로그인 필요.
+     * 약 이름 확인. 로그인 없이도 호출 가능 (게스트 포함).
      * 예: GET /api/drugs/verify?name=타이레놀정500mg
      *  - 있는 약:  { verified: true,  name: "타이레놀정500mg", message: null, category: "해열·진통", suggestions: [] }
      *  - 없는 약:  { verified: false, name: null, message: "그런 약은 존재하지 않습니다.", category: null, suggestions: [...] }

@@ -4,6 +4,7 @@ import com.bank.yaksok.config.token.JwtAuthenticationFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -55,6 +56,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // /error: 오류 응답이 보안에 막혀 403 으로 바뀌지 않게
                         .requestMatchers("/user/**", "/api/dur/**", "/error").permitAll()
+                        // 게스트(로그인 전)도 쓰는 약 이름 연관검색어·이름 확인 (공공데이터만 조회하고 사용자 정보는 쓰지 않음)
+                        .requestMatchers(HttpMethod.GET, "/api/medicines/search", "/api/drugs/verify").permitAll()
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(e -> e

@@ -20,7 +20,7 @@ public class MedicineSearchController {
     private final DrugNameVerifier drugNameVerifier;
 
     /**
-     * 약 이름 연관검색어 (프론트 medicineSearch.js). 로그인 필요.
+     * 약 이름 연관검색어 (프론트 medicineSearch.js). 로그인 없이도 호출 가능 (게스트 포함).
      * 예: GET /api/medicines/search?keyword=타이&limit=10
      * 응답: ["타이레놀정500밀리그람", "타이레놀정160밀리그램", ...]  (공식 약 이름, 앞글자가 같은 것 먼저, 최대 10개)
      * 2글자 미만이면 외부 조회 없이 빈 배열.
